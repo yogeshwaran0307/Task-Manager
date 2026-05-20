@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% block title %}Recycle Bin — SmartTask{% endblock %}
+{% block page_title %}Recycle Bin{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+  <!-- Deleted Projects -->
+  <div class="card p-5">
+    <h2 class="font-bold text-white mb-4 flex items-center gap-2">
+      <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+      Deleted Projects
+    </h2>
+    {% if deleted_projects %}
+    <div class="space-y-3">
+      {% for project in deleted_projects %}
+      <div class="flex items-center justify-between bg-slate-900 rounded-xl p-4 border border-slate-700">
+        <div>
+          <p class="font-semibold text-white">{{ project.name }}</p>
+          <p class="text-xs text-slate-500 mt-0.5">Deleted {{ project.deleted_at|timesince }} ago</p>
+        </div>
+        <div class="flex gap-2">
+          <form method="post" action="{% url 'restore_project' project.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-secondary text-xs">↩ Restore</button>
+          </form>
+          {% if is_admin %}
+          <form method="post" action="{% url 'purge_project' project.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger text-xs"
+                    data-confirm="Permanently delete '{{ project.name }}'? This cannot be undone.">🗑 Purge</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-slate-500 text-sm text-center py-6">No deleted projects.</p>
+    {% endif %}
+  </div>
+
+  <!-- Deleted Tasks -->
+  <div class="card p-5">
+    <h2 class="font-bold text-white mb-4 flex items-center gap-2">
+      <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+      Deleted Tasks
+    </h2>
+    {% if deleted_tasks %}
+    <div class="space-y-3">
+      {% for task in deleted_tasks %}
+      <div class="flex items-center justify-between bg-slate-900 rounded-xl p-4 border border-slate-700">
+        <div>
+          <p class="font-semibold text-white">{{ task.title }}</p>
+          <p class="text-xs text-slate-500 mt-0.5">{{ task.project.name }} · Deleted {{ task.deleted_at|timesince }} ago</p>
+        </div>
+        <div class="flex gap-2">
+          <form method="post" action="{% url 'restore_task' task.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-secondary text-xs">↩ Restore</button>
+          </form>
+          {% if is_admin %}
+          <form method="post" action="{% url 'purge_task' task.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger text-xs"
+                    data-confirm="Permanently delete '{{ task.title }}'?">🗑 Purge</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-slate-500 text-sm text-center py-6">No deleted tasks.</p>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

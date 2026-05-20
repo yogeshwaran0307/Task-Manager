@@ -1,0 +1,272 @@
+{% extends 'base.html' %}
+{% block title %}{{ task.title }} — SmartTask{% endblock %}
+{% block page_title %}Task Detail{% endblock %}
+
+{% block header_actions %}
+<a href="{% url 'project_detail' task.project.pk %}" class="btn btn-ghost text-xs">← {{ task.project.name }}</a>
+<a href="{% url 'task_edit' task.pk %}" class="btn btn-secondary text-xs">Edit</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+
+  <!-- Main: task info + comments -->
+  <div class="xl:col-span-2 space-y-5">
+
+    <!-- Task header card -->
+    <div class="card p-6">
+      <div class="flex flex-wrap items-center gap-2 mb-3">
+        <span class="badge badge-{{ task.status }}">{{ task.get_status_display }}</span>
+        <span class="badge badge-{{ task.priority }}">{{ task.priority|title }}</span>
+        {% if task.is_overdue %}<span class="badge" style="background:rgba(239,68,68,.15);color:#f87171">Overdue</span>{% endif %}
+      </div>
+      <h1 class="text-xl font-bold text-white mb-2">{{ task.title }}</h1>
+      {% if task.description %}
+      <p class="text-slate-400 text-sm leading-relaxed">{{ task.description|linebreaksbr }}</p>
+      {% endif %}
+      <div class="flex flex-wrap gap-4 mt-4 text-xs text-slate-500">
+        {% if task.due_date %}<span>📅 Due: <strong class="text-slate-300">{{ task.due_date|date:"M j, Y" }}</strong></span>{% endif %}
+        {% if task.estimated_hours %}<span>⏱ Est: <strong class="text-slate-300">{{ task.estimated_hours }}h</strong></span>{% endif %}
+        <span>Created by <strong class="text-slate-300">{{ task.created_by.username|default:'—' }}</strong></span>
+        <span>{{ task.created_at|date:"M j, Y" }}</span>
+      </div>
+    </div>
+
+    <!-- Subtasks -->
+    <div class="card p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-white text-sm">Subtasks</h3>
+        {% if subtask_total > 0 %}
+        <span class="text-xs text-slate-400 font-mono" id="subtask-counter">{{ subtask_completed }}/{{ subtask_total }}</span>
+        {% endif %}
+      </div>
+      <!-- Progress bar -->
+      <div class="progress-bar mb-4" id="subtask-progress-bar">
+        <div class="progress-fill" id="subtask-progress-fill" style="width:{{ subtask_pct }}%"></div>
+      </div>
+
+      <!-- Subtask list -->
+      <div id="subtask-list" class="space-y-2 mb-4">
+        {% for st in subtasks %}
+        <div class="flex items-center gap-3 bg-slate-900 rounded-lg px-3 py-2 subtask-item" data-id="{{ st.pk }}">
+          <input type="checkbox" {% if st.is_completed %}checked{% endif %}
+                 class="w-4 h-4 rounded text-indigo-500 cursor-pointer subtask-toggle"
+                 data-id="{{ st.pk }}">
+          <span class="flex-1 text-sm {% if st.is_completed %}line-through text-slate-500{% else %}text-slate-200{% endif %}">{{ st.title }}</span>
+          <button class="text-slate-600 hover:text-red-400 text-xs subtask-delete" data-id="{{ st.pk }}">✕</button>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Add subtask -->
+      <div class="flex gap-2">
+        <input type="text" id="new-subtask" placeholder="Add a subtask…" class="form-input flex-1 text-sm">
+        <button id="add-subtask-btn" class="btn btn-secondary text-sm">Add</button>
+      </div>
+    </div>
+
+    <!-- Comments -->
+    <div class="card p-5">
+      <h3 class="font-bold text-white text-sm mb-4">Discussion ({{ task.comments.count }})</h3>
+      <div class="space-y-4 mb-5">
+        {% for comment in comments %}
+        <div class="flex gap-3">
+          <img src="{{ comment.author.profile.get_avatar_url }}" class="w-8 h-8 rounded-full flex-shrink-0 mt-0.5">
+          <div class="flex-1 bg-slate-900 rounded-xl p-3">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-sm font-semibold text-white">{{ comment.author.get_full_name|default:comment.author.username }}</span>
+              <span class="text-xs text-slate-500">{{ comment.created_at|timesince }} ago</span>
+              {% if comment.is_edited %}<span class="text-xs text-slate-600">(edited)</span>{% endif %}
+            </div>
+            <p class="text-sm text-slate-300 leading-relaxed">{{ comment.content|linebreaksbr }}</p>
+            <!-- Replies -->
+            {% for reply in comment.replies.all %}
+            <div class="flex gap-2 mt-3 pl-3 border-l-2 border-slate-700">
+              <img src="{{ reply.author.profile.get_avatar_url }}" class="w-6 h-6 rounded-full">
+              <div>
+                <span class="text-xs font-semibold text-slate-300">{{ reply.author.username }}</span>
+                <span class="text-xs text-slate-500 ml-2">{{ reply.created_at|timesince }} ago</span>
+                <p class="text-xs text-slate-400 mt-0.5">{{ reply.content }}</p>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% empty %}
+        <p class="text-slate-500 text-sm text-center py-4">No comments yet. Start the discussion!</p>
+        {% endfor %}
+      </div>
+
+      <!-- New comment form -->
+      <form method="post">
+        {% csrf_token %}
+        <textarea name="comment_content" rows="3" placeholder="Write a comment…" class="form-input mb-2 text-sm" required></textarea>
+        <button type="submit" class="btn btn-primary text-sm">Post Comment</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sidebar: metadata + attachments -->
+  <div class="space-y-5">
+
+    <!-- Assignees -->
+    <div class="card p-5">
+      <h3 class="font-bold text-white text-sm mb-3">Assignees</h3>
+      <div class="space-y-2">
+        {% for assignee in task.assignees.all %}
+        <div class="flex items-center gap-3">
+          <img src="{{ assignee.profile.get_avatar_url }}" class="w-8 h-8 rounded-full">
+          <span class="text-sm text-slate-200">{{ assignee.get_full_name|default:assignee.username }}</span>
+        </div>
+        {% empty %}
+        <p class="text-xs text-slate-500">No one assigned.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- File Attachments -->
+    <div class="card p-5">
+      <h3 class="font-bold text-white text-sm mb-3">Attachments ({{ attachments.count }})</h3>
+      <div class="space-y-2 mb-4">
+        {% for att in attachments %}
+        <div class="flex items-center gap-3 bg-slate-900 rounded-lg p-3">
+          <div class="w-9 h-9 bg-slate-700 rounded-lg flex items-center justify-center text-sm flex-shrink-0">
+            {% if att.file_type == 'image' %}🖼
+            {% elif att.file_type == 'pdf' %}📄
+            {% elif att.file_type == 'document' %}📝
+            {% else %}📎{% endif %}
+          </div>
+          <div class="flex-1 min-w-0">
+            <a href="{{ att.file.url }}" target="_blank" class="text-xs text-indigo-400 hover:text-indigo-300 truncate block">{{ att.original_name }}</a>
+            <p class="text-xs text-slate-600">{{ att.file_size_display }} · {{ att.uploaded_at|date:"M j" }}</p>
+          </div>
+          {% if att.file_type == 'image' %}
+          <a href="{{ att.file.url }}" target="_blank">
+            <img src="{{ att.file.url }}" class="w-10 h-10 rounded object-cover">
+          </a>
+          {% endif %}
+          <form method="post" action="{% url 'delete_attachment' att.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="text-slate-600 hover:text-red-400 text-xs" data-confirm="Delete this attachment?">✕</button>
+          </form>
+        </div>
+        {% empty %}
+        <p class="text-xs text-slate-500">No attachments yet.</p>
+        {% endfor %}
+      </div>
+      <!-- Upload form -->
+      <form method="post" action="{% url 'upload_attachment' task.pk %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="border-2 border-dashed border-slate-700 rounded-xl p-4 text-center hover:border-indigo-500 transition-colors">
+          <input type="file" name="file" id="file-input" class="hidden" accept=".jpg,.jpeg,.png,.gif,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv">
+          <label for="file-input" class="cursor-pointer">
+            <p class="text-xs text-slate-500">Click or drag to attach a file</p>
+            <p class="text-xs text-slate-600 mt-1">Images, PDFs, Docs (max 10MB)</p>
+          </label>
+          <div id="file-name" class="text-xs text-indigo-400 mt-2 hidden"></div>
+        </div>
+        <button type="submit" id="upload-btn" class="btn btn-secondary w-full mt-2 justify-center text-xs hidden">Upload File</button>
+      </form>
+    </div>
+
+    <!-- Delete task -->
+    <form method="post" action="{% url 'task_delete' task.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-ghost text-red-400 hover:bg-red-900/20 w-full justify-center text-xs"
+              data-confirm="Move '{{ task.title }}' to recycle bin?">🗑 Delete Task</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ── File input preview ────────────────────────────────────────────────────────
+const fileInput = document.getElementById('file-input');
+const fileNameEl = document.getElementById('file-name');
+const uploadBtn = document.getElementById('upload-btn');
+if (fileInput) {
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files.length > 0) {
+      fileNameEl.textContent = fileInput.files[0].name;
+      fileNameEl.classList.remove('hidden');
+      uploadBtn.classList.remove('hidden');
+    }
+  });
+}
+
+// ── Subtask AJAX ──────────────────────────────────────────────────────────────
+const taskPk = {{ task.pk }};
+
+function updateProgress(pct, completed, total) {
+  document.getElementById('subtask-progress-fill').style.width = pct + '%';
+  const counter = document.getElementById('subtask-counter');
+  if (counter) counter.textContent = `${completed}/${total}`;
+}
+
+// Toggle subtask completion
+document.addEventListener('change', async (e) => {
+  if (!e.target.classList.contains('subtask-toggle')) return;
+  const id = e.target.dataset.id;
+  const resp = await fetch(`/tasks/subtasks/${id}/toggle/`, {
+    method: 'POST', headers: { 'X-CSRFToken': CSRF }
+  });
+  const data = await resp.json();
+  const span = e.target.nextElementSibling;
+  if (data.is_completed) {
+    span.classList.add('line-through', 'text-slate-500');
+  } else {
+    span.classList.remove('line-through', 'text-slate-500');
+  }
+  updateProgress(data.percentage, data.completed, data.total);
+  // Ensure counter exists
+  if (!document.getElementById('subtask-counter')) {
+    const hdr = document.querySelector('.card:nth-child(2) .flex');
+    const span2 = document.createElement('span');
+    span2.id = 'subtask-counter';
+    span2.className = 'text-xs text-slate-400 font-mono';
+    hdr.appendChild(span2);
+  }
+});
+
+// Delete subtask
+document.addEventListener('click', async (e) => {
+  if (!e.target.classList.contains('subtask-delete')) return;
+  if (!confirm('Delete this subtask?')) return;
+  const id = e.target.dataset.id;
+  const resp = await fetch(`/tasks/subtasks/${id}/delete/`, {
+    method: 'POST', headers: { 'X-CSRFToken': CSRF }
+  });
+  const data = await resp.json();
+  document.querySelector(`.subtask-item[data-id="${id}"]`).remove();
+  updateProgress(data.percentage, 0, 0);
+});
+
+// Add subtask
+document.getElementById('add-subtask-btn').addEventListener('click', async () => {
+  const input = document.getElementById('new-subtask');
+  const title = input.value.trim();
+  if (!title) return;
+  const resp = await fetch(`/tasks/${taskPk}/subtasks/create/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+    body: JSON.stringify({ title })
+  });
+  const data = await resp.json();
+  if (data.error) return;
+  // Add new subtask to list
+  const list = document.getElementById('subtask-list');
+  const div = document.createElement('div');
+  div.className = 'flex items-center gap-3 bg-slate-900 rounded-lg px-3 py-2 subtask-item';
+  div.dataset.id = data.id;
+  div.innerHTML = `
+    <input type="checkbox" class="w-4 h-4 rounded text-indigo-500 cursor-pointer subtask-toggle" data-id="${data.id}">
+    <span class="flex-1 text-sm text-slate-200">${data.title}</span>
+    <button class="text-slate-600 hover:text-red-400 text-xs subtask-delete" data-id="${data.id}">✕</button>
+  `;
+  list.appendChild(div);
+  input.value = '';
+  updateProgress(data.percentage, 0, 0);
+});
+</script>
+{% endblock %}

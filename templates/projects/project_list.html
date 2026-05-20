@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% load custom_tags %}
+{% block title %}Projects — SmartTask{% endblock %}
+{% block page_title %}Projects{% endblock %}
+
+{% block header_actions %}
+{% if is_manager %}
+<a href="{% url 'project_create' %}" class="btn btn-primary text-xs">+ New Project</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="card p-4 mb-5 flex flex-wrap gap-3 items-center">
+  <form method="get" class="flex flex-wrap gap-3 items-center w-full">
+    <input type="text" name="search" value="{{ search }}" placeholder="Search projects…" class="form-input w-56 text-sm">
+    <select name="status" class="form-input w-36 text-sm">
+      <option value="">All Statuses</option>
+      <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+      <option value="on_hold" {% if status_filter == 'on_hold' %}selected{% endif %}>On Hold</option>
+      <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>Completed</option>
+      <option value="archived" {% if status_filter == 'archived' %}selected{% endif %}>Archived</option>
+    </select>
+    <select name="priority" class="form-input w-36 text-sm">
+      <option value="">All Priorities</option>
+      <option value="high" {% if priority_filter == 'high' %}selected{% endif %}>High</option>
+      <option value="medium" {% if priority_filter == 'medium' %}selected{% endif %}>Medium</option>
+      <option value="low" {% if priority_filter == 'low' %}selected{% endif %}>Low</option>
+    </select>
+    <button type="submit" class="btn btn-secondary text-sm">Filter</button>
+    {% if search or status_filter or priority_filter %}
+    <a href="{% url 'project_list' %}" class="text-xs text-slate-400 hover:text-white">Clear</a>
+    {% endif %}
+  </form>
+</div>
+
+{% if projects %}
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+  {% for project in projects %}
+  <div class="card p-5 flex flex-col">
+    <div class="flex items-start justify-between mb-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center text-base font-bold text-white flex-shrink-0"
+             style="background:linear-gradient(135deg,hsl({{ forloop.counter|add:200 }}deg 60% 35%),hsl({{ forloop.counter|add:230 }}deg 60% 25%))">
+          {{ project.name|first|upper }}
+        </div>
+        <div>
+          <h3 class="font-bold text-white text-sm">{{ project.name }}</h3>
+          <p class="text-xs text-slate-500">by {{ project.owner.get_full_name|default:project.owner.username }}</p>
+        </div>
+      </div>
+      <span class="badge badge-{{ project.priority }}">{{ project.priority }}</span>
+    </div>
+
+    {% if project.description %}
+    <p class="text-xs text-slate-400 mb-3 line-clamp-2 leading-relaxed">{{ project.description }}</p>
+    {% endif %}
+
+    <!-- Progress -->
+    <div class="mb-3">
+      <div class="flex justify-between text-xs text-slate-500 mb-1">
+        <span>Progress</span>
+        <span>{{ project.task_counts.completed }}/{{ project.task_counts.total }} tasks</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:{{ project.progress_percentage }}%"></div>
+      </div>
+    </div>
+
+    <!-- Status + Due Date -->
+    <div class="flex items-center justify-between mb-4">
+      <span class="badge badge-{{ project.status }}">{{ project.get_status_display }}</span>
+      {% if project.due_date %}
+      <span class="text-xs {% if project.is_overdue %}text-red-400{% else %}text-slate-500{% endif %}">
+        Due {{ project.due_date|date:"M j, Y" }}
+      </span>
+      {% endif %}
+    </div>
+
+    <!-- Actions -->
+    <div class="mt-auto flex gap-2">
+      <a href="{% url 'project_detail' project.pk %}" class="btn btn-secondary text-xs flex-1 justify-center">Open</a>
+      <a href="{% url 'kanban' project.pk %}" class="btn btn-ghost text-xs px-3" title="Kanban">⬚</a>
+      {% if is_manager or project.owner == user %}
+      <a href="{% url 'project_edit' project.pk %}" class="btn btn-ghost text-xs px-3" title="Edit">✏</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card p-16 text-center">
+  <div class="w-16 h-16 bg-slate-700 rounded-2xl flex items-center justify-center mx-auto mb-4">
+    <svg class="w-8 h-8 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+  </div>
+  <h3 class="text-white font-bold mb-2">No projects found</h3>
+  <p class="text-slate-400 text-sm mb-4">{% if search or status_filter %}Try adjusting your filters.{% else %}Create your first project to get started.{% endif %}</p>
+  {% if is_manager %}<a href="{% url 'project_create' %}" class="btn btn-primary">Create Project</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

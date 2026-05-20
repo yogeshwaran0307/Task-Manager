@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}Create Channel — SmartTask{% endblock %}
+{% block page_title %}New Channel{% endblock %}
+{% block content %}
+<div class="max-w-lg mx-auto">
+  <div class="card p-7">
+    <h2 class="font-bold text-white text-lg mb-6">Create Team Channel</h2>
+    <form method="post">
+      {% csrf_token %}
+      <div class="space-y-5">
+        <div>
+          <label class="form-label">Channel Name *</label>
+          <div class="flex items-center gap-2">
+            <span class="text-slate-500 text-sm">#</span>
+            <input type="text" name="name" required class="form-input" placeholder="general-chat">
+          </div>
+        </div>
+        <div>
+          <label class="form-label">Description</label>
+          <input type="text" name="description" class="form-input" placeholder="What's this channel for?">
+        </div>
+        <div>
+          <label class="form-label">Add Members</label>
+          <div class="bg-slate-900 border border-slate-700 rounded-xl p-3 max-h-44 overflow-y-auto space-y-1">
+            {% for u in all_users %}
+            <label class="flex items-center gap-3 cursor-pointer hover:bg-slate-800 rounded-lg px-2 py-1.5">
+              <input type="checkbox" name="members" value="{{ u.pk }}" class="w-4 h-4 rounded text-indigo-500">
+              <img src="{{ u.profile.get_avatar_url }}" class="w-7 h-7 rounded-full">
+              <span class="text-sm text-slate-200">{{ u.get_full_name|default:u.username }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="flex gap-3">
+          <button type="submit" class="btn btn-primary flex-1 justify-center">Create Channel</button>
+          <a href="{% url 'inbox' %}" class="btn btn-ghost">Cancel</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,269 @@
+{% extends 'base.html' %}
+{% load custom_tags %}
+{% block title %}Kanban — {{ project.name }}{% endblock %}
+{% block page_title %}{{ project.name }} · Kanban{% endblock %}
+
+{% block header_actions %}
+<a href="{% url 'project_detail' project.pk %}" class="btn btn-ghost text-xs">← List View</a>
+<a href="{% url 'task_create' project.pk %}" class="btn btn-primary text-xs">+ Add Task</a>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  .kanban-wrapper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; align-items: start; min-height: calc(100vh - 160px); }
+  .kanban-column { background: #1a2740; border: 1px solid #2d3f5e; border-radius: 14px; padding: 1rem; min-height: 300px; }
+  .kanban-column-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+  .kanban-card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 0.75rem 1rem; margin-bottom: 0.5rem; cursor: grab; transition: all 0.2s; }
+  .kanban-card:hover { border-color: #6366f1; box-shadow: 0 4px 16px rgba(99,102,241,0.2); }
+  .kanban-card.dragging { opacity: 0.4; transform: rotate(1.5deg) scale(0.98); cursor: grabbing; box-shadow: 0 16px 48px rgba(0,0,0,0.5); }
+  .kanban-column.drag-over { background: rgba(99,102,241,0.08); border-color: #6366f1; border-style: dashed; }
+  .drop-placeholder { height: 70px; background: rgba(99,102,241,0.1); border: 2px dashed #6366f1; border-radius: 10px; margin-bottom: 0.5rem; }
+  @media (max-width: 1024px) { .kanban-wrapper { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 640px) { .kanban-wrapper { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="kanban-wrapper" id="kanban-board">
+
+  {% for col_key, col_label, col_color, col_bg in col_definitions %}
+  <!-- Column -->
+  <div class="kanban-column" data-status="{{ col_key }}" id="col-{{ col_key }}">
+    <div class="kanban-column-header">
+      <div class="flex items-center gap-2">
+        <div class="w-2.5 h-2.5 rounded-full" style="background:{{ col_color }}"></div>
+        <span class="text-sm font-bold text-white">{{ col_label }}</span>
+        <span class="text-xs font-mono bg-slate-700 text-slate-400 rounded-full px-2 py-0.5" id="count-{{ col_key }}">
+          {{ tasks_by_status|get_item:col_key|length }}
+        </span>
+      </div>
+      <a href="{% url 'task_create' project.pk %}?status={{ col_key }}" class="text-slate-500 hover:text-indigo-400 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+      </a>
+    </div>
+
+    <div class="kanban-cards" data-status="{{ col_key }}">
+      {% for task in tasks_by_status|get_item:col_key %}
+      <div class="kanban-card" draggable="true" data-task-id="{{ task.pk }}">
+        <!-- Priority dot -->
+        <div class="flex items-center gap-2 mb-2">
+          <div class="w-2 h-2 rounded-full flex-shrink-0" style="background:{{ task.get_priority_color }}"></div>
+          <span class="text-xs text-slate-500 capitalize">{{ task.priority }}</span>
+          {% if task.is_overdue %}
+          <span class="ml-auto text-xs text-red-400 font-semibold">Overdue!</span>
+          {% endif %}
+        </div>
+
+        <!-- Title -->
+        <a href="{% url 'task_detail' task.pk %}" class="block text-sm font-semibold text-white hover:text-indigo-300 transition-colors mb-2 leading-snug">
+          {{ task.title|truncatechars:60 }}
+        </a>
+
+        <!-- Subtask progress -->
+        {% if task.subtask_total > 0 %}
+        <div class="mb-2">
+          <div class="flex justify-between text-xs text-slate-500 mb-1">
+            <span>Subtasks</span>
+            <span>{{ task.subtask_completed }}/{{ task.subtask_total }}</span>
+          </div>
+          <div class="h-1 bg-slate-700 rounded-full overflow-hidden">
+            <div class="h-full bg-indigo-500 rounded-full transition-all" style="width:{{ task.subtask_percentage }}%"></div>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Footer: due date + assignees -->
+        <div class="flex items-center justify-between mt-2">
+          {% if task.due_date %}
+          <span class="text-xs {% if task.is_overdue %}text-red-400{% else %}text-slate-500{% endif %}">
+            📅 {{ task.due_date|date:"M j" }}
+          </span>
+          {% else %}
+          <span></span>
+          {% endif %}
+          <div class="flex -space-x-2">
+            {% for assignee in task.assignees.all|slice:":3" %}
+            <img src="{{ assignee.profile.get_avatar_url }}" title="{{ assignee.username }}" class="w-6 h-6 rounded-full border-2 border-slate-800">
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ── Kanban Drag-and-Drop Engine (pure Vanilla JS / HTML5 DnD API) ──────────────
+
+// Build col definitions from template data
+const COLUMNS = ['todo','in_progress','in_review','completed'];
+const COLUMN_LABELS = {
+  'todo': 'To Do', 'in_progress': 'In Progress',
+  'in_review': 'In Review', 'completed': 'Completed'
+};
+const COLUMN_COLORS = {
+  'todo': '#94a3b8', 'in_progress': '#3b82f6',
+  'in_review': '#f59e0b', 'completed': '#22c55e'
+};
+
+let draggedCard = null;
+let draggedFromCol = null;
+let placeholder = null;
+
+function createPlaceholder() {
+  const ph = document.createElement('div');
+  ph.className = 'drop-placeholder';
+  ph.id = 'drop-placeholder';
+  return ph;
+}
+
+function updateColumnCount(colKey) {
+  const col = document.querySelector(`[data-status="${colKey}"] .kanban-cards`);
+  const count = col ? col.querySelectorAll('.kanban-card').length : 0;
+  const badge = document.getElementById(`count-${colKey}`);
+  if (badge) badge.textContent = count;
+}
+
+// ── Attach drag events to all cards ──
+function attachDragEvents() {
+  document.querySelectorAll('.kanban-card').forEach(card => {
+    card.addEventListener('dragstart', onDragStart);
+    card.addEventListener('dragend', onDragEnd);
+  });
+}
+
+function onDragStart(e) {
+  draggedCard = this;
+  draggedFromCol = this.closest('[data-status]').dataset.status;
+  this.classList.add('dragging');
+  placeholder = createPlaceholder();
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', this.dataset.taskId);
+  // Small delay so browser renders drag image before adding placeholder
+  setTimeout(() => {
+    this.style.display = 'none';
+    this.parentNode.insertBefore(placeholder, this);
+  }, 0);
+}
+
+function onDragEnd(e) {
+  if (draggedCard) {
+    draggedCard.classList.remove('dragging');
+    draggedCard.style.display = '';
+  }
+  if (placeholder && placeholder.parentNode) {
+    placeholder.parentNode.removeChild(placeholder);
+  }
+  document.querySelectorAll('.kanban-column').forEach(c => c.classList.remove('drag-over'));
+  draggedCard = null;
+  placeholder = null;
+}
+
+// ── Column drag-over/drop ──
+document.querySelectorAll('.kanban-column').forEach(col => {
+  col.addEventListener('dragover', function(e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    this.classList.add('drag-over');
+
+    const cardsContainer = this.querySelector('.kanban-cards');
+    if (!cardsContainer || !placeholder) return;
+
+    // Find insertion point relative to mouse Y
+    const afterEl = getDragAfterElement(cardsContainer, e.clientY);
+    if (afterEl) {
+      cardsContainer.insertBefore(placeholder, afterEl);
+    } else {
+      cardsContainer.appendChild(placeholder);
+    }
+  });
+
+  col.addEventListener('dragleave', function(e) {
+    if (!this.contains(e.relatedTarget)) {
+      this.classList.remove('drag-over');
+    }
+  });
+
+  col.addEventListener('drop', function(e) {
+    e.preventDefault();
+    this.classList.remove('drag-over');
+    if (!draggedCard) return;
+
+    const newStatus = this.dataset.status;
+    const taskId = draggedCard.dataset.taskId;
+    const cardsContainer = this.querySelector('.kanban-cards');
+
+    // Insert card where placeholder is
+    if (placeholder && placeholder.parentNode === cardsContainer) {
+      cardsContainer.insertBefore(draggedCard, placeholder);
+    } else {
+      cardsContainer.appendChild(draggedCard);
+    }
+    draggedCard.style.display = '';
+
+    // Calculate new order
+    const cards = Array.from(cardsContainer.querySelectorAll('.kanban-card'));
+    const newOrder = cards.indexOf(draggedCard);
+
+    // Update column counts
+    if (draggedFromCol !== newStatus) {
+      updateColumnCount(draggedFromCol);
+      updateColumnCount(newStatus);
+    }
+
+    // Persist to server
+    saveTaskPosition(taskId, newStatus, newOrder);
+  });
+});
+
+function getDragAfterElement(container, y) {
+  const draggableElements = [...container.querySelectorAll('.kanban-card:not(.dragging)')];
+  return draggableElements.reduce((closest, child) => {
+    const box = child.getBoundingClientRect();
+    const offset = y - box.top - box.height / 2;
+    if (offset < 0 && offset > closest.offset) {
+      return { offset: offset, element: child };
+    } else {
+      return closest;
+    }
+  }, { offset: Number.NEGATIVE_INFINITY }).element;
+}
+
+async function saveTaskPosition(taskId, status, order) {
+  try {
+    const resp = await fetch('{% url "kanban_update" %}', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': CSRF,
+      },
+      body: JSON.stringify({ task_id: parseInt(taskId), status, order })
+    });
+    const data = await resp.json();
+    if (!data.success) {
+      console.error('Kanban save failed:', data.error);
+      showToast('Failed to save task position.', 'error');
+    }
+  } catch (err) {
+    console.error('Network error:', err);
+  }
+}
+
+function showToast(msg, type='info') {
+  const tc = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast toast-${type}`;
+  t.textContent = msg;
+  tc.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+// Init
+attachDragEvents();
+</script>
+{% endblock %}

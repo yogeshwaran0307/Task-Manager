@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block title %}{{ action }} Task — SmartTask{% endblock %}
+{% block page_title %}{{ action }} Task{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+  <div class="card p-7">
+    <h2 class="font-bold text-white text-lg mb-6">{{ action }} Task in <span class="text-indigo-400">{{ project.name }}</span></h2>
+    <form method="post">
+      {% csrf_token %}
+      <div class="space-y-5">
+
+        <div>
+          <label class="form-label">Task Title *</label>
+          <input type="text" name="title" value="{{ task.title|default:'' }}" required class="form-input" placeholder="e.g. Design homepage mockup">
+        </div>
+
+        <div>
+          <label class="form-label">Description</label>
+          <textarea name="description" rows="4" class="form-input" placeholder="Detailed task description, acceptance criteria…">{{ task.description|default:'' }}</textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="form-label">Status</label>
+            <select name="status" class="form-input">
+              <option value="todo" {% if task.status == 'todo' or not task %}selected{% endif %}>To Do</option>
+              <option value="in_progress" {% if task.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+              <option value="in_review" {% if task.status == 'in_review' %}selected{% endif %}>In Review</option>
+              <option value="completed" {% if task.status == 'completed' %}selected{% endif %}>Completed</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Priority</label>
+            <select name="priority" class="form-input">
+              <option value="low" {% if task.priority == 'low' %}selected{% endif %}>Low</option>
+              <option value="medium" {% if task.priority == 'medium' or not task %}selected{% endif %}>Medium</option>
+              <option value="high" {% if task.priority == 'high' %}selected{% endif %}>High</option>
+              <option value="urgent" {% if task.priority == 'urgent' %}selected{% endif %}>Urgent</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="form-label">Due Date</label>
+            <input type="date" name="due_date" value="{{ task.due_date|date:'Y-m-d'|default:'' }}" class="form-input">
+          </div>
+          <div>
+            <label class="form-label">Estimated Hours</label>
+            <input type="number" name="estimated_hours" value="{{ task.estimated_hours|default:'' }}" step="0.5" min="0" max="999" class="form-input" placeholder="e.g. 4.5">
+          </div>
+        </div>
+
+        <!-- Assignees -->
+        <div>
+          <label class="form-label">Assignees</label>
+          <div class="bg-slate-900 border border-slate-700 rounded-xl p-3 max-h-44 overflow-y-auto space-y-1">
+            {% for member in members %}
+            <label class="flex items-center gap-3 cursor-pointer hover:bg-slate-800 rounded-lg px-2 py-1.5 transition-colors">
+              <input type="checkbox" name="assignees" value="{{ member.pk }}"
+                     {% if member.pk in current_assignee_ids %}checked{% endif %}
+                     class="w-4 h-4 rounded text-indigo-500">
+              <img src="{{ member.profile.get_avatar_url }}" class="w-7 h-7 rounded-full">
+              <span class="text-sm text-slate-200">{{ member.get_full_name|default:member.username }}</span>
+            </label>
+            {% empty %}
+            <p class="text-xs text-slate-500 py-2">No team members. Add members to the project first.</p>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="flex gap-3 pt-2">
+          <button type="submit" class="btn btn-primary flex-1 justify-center">{{ action }} Task</button>
+          <a href="{% if task %}{% url 'task_detail' task.pk %}{% else %}{% url 'project_detail' project.pk %}{% endif %}" class="btn btn-ghost">Cancel</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

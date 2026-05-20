@@ -1,0 +1,105 @@
+{% extends 'base.html' %}
+{% block title %}Users — SmartTask{% endblock %}
+{% block page_title %}User Management{% endblock %}
+
+{% block header_actions %}
+<a href="{% url 'create_user' %}" class="btn btn-primary text-xs">+ New User</a>
+{% endblock %}
+
+{% block content %}
+<div class="card overflow-hidden">
+  <table class="w-full text-sm">
+    <thead>
+      <tr class="border-b border-slate-700">
+        <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">User</th>
+        <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase hidden md:table-cell">Email</th>
+        <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Role</th>
+        <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Status</th>
+        <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase hidden lg:table-cell">Joined</th>
+        <th class="px-4 py-3"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+      <tr class="border-b border-slate-800 hover:bg-slate-700/20">
+        <td class="px-4 py-3">
+          <div class="flex items-center gap-3">
+            <img src="{{ u.profile.get_avatar_url }}" class="w-8 h-8 rounded-full">
+            <div>
+              <p class="font-semibold text-white">{{ u.get_full_name|default:u.username }}</p>
+              <p class="text-xs text-slate-500">@{{ u.username }}</p>
+            </div>
+          </div>
+        </td>
+        <td class="px-4 py-3 text-xs text-slate-400 hidden md:table-cell">{{ u.email|default:'—' }}</td>
+        <td class="px-4 py-3">
+          <span class="badge
+            {% if u.profile.role == 'admin' %}badge-urgent
+            {% elif u.profile.role == 'manager' %}badge-in_review
+            {% else %}badge-todo{% endif %} capitalize">
+            {{ u.profile.role }}
+          </span>
+        </td>
+        <td class="px-4 py-3">
+          <span class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full {% if u.is_active %}bg-emerald-400{% else %}bg-red-400{% endif %}"></span>
+            <span class="text-xs {% if u.is_active %}text-emerald-400{% else %}text-red-400{% endif %}">
+              {% if u.is_active %}Active{% else %}Inactive{% endif %}
+            </span>
+          </span>
+        </td>
+        <td class="px-4 py-3 text-xs text-slate-500 hidden lg:table-cell">{{ u.date_joined|date:"M j, Y" }}</td>
+        <td class="px-4 py-3 text-right">
+          {% if u != user %}
+          <button class="text-xs text-slate-400 hover:text-white toggle-active-btn"
+                  data-user-id="{{ u.pk }}"
+                  data-active="{{ u.is_active|yesno:'true,false' }}">
+            {% if u.is_active %}Deactivate{% else %}Activate{% endif %}
+          </button>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Pagination -->
+{% if users.has_other_pages %}
+<div class="flex justify-center gap-2 mt-5">
+  {% if users.has_previous %}<a href="?page={{ users.previous_page_number }}" class="btn btn-ghost text-xs">← Previous</a>{% endif %}
+  <span class="text-xs text-slate-500 self-center">Page {{ users.number }} of {{ users.paginator.num_pages }}</span>
+  {% if users.has_next %}<a href="?page={{ users.next_page_number }}" class="btn btn-ghost text-xs">Next →</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('.toggle-active-btn').forEach(btn => {
+  btn.addEventListener('click', async function() {
+    const userId = this.dataset.userId;
+    const resp = await fetch(`/accounts/users/${userId}/toggle-active/`, {
+      method: 'POST', headers: { 'X-CSRFToken': CSRF }
+    });
+    const data = await resp.json();
+    if (data.error) { alert(data.error); return; }
+    // Update UI
+    const row = this.closest('tr');
+    const dot = row.querySelector('.w-2.h-2');
+    const statusSpan = row.querySelector('.text-xs.text-emerald-400, .text-xs.text-red-400');
+    if (data.active) {
+      dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      statusSpan.className = 'text-xs text-emerald-400';
+      statusSpan.textContent = 'Active';
+      this.textContent = 'Deactivate';
+    } else {
+      dot.className = 'w-2 h-2 rounded-full bg-red-400';
+      statusSpan.className = 'text-xs text-red-400';
+      statusSpan.textContent = 'Inactive';
+      this.textContent = 'Activate';
+    }
+  });
+});
+</script>
+{% endblock %}

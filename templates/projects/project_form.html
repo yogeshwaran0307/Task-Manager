@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block title %}{{ action }} Project — SmartTask{% endblock %}
+{% block page_title %}{{ action }} Project{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+  <div class="card p-7">
+    <h2 class="font-bold text-white text-lg mb-6">{{ action }} Project</h2>
+    <form method="post">
+      {% csrf_token %}
+      <div class="space-y-5">
+
+        <div>
+          <label class="form-label">Project Name *</label>
+          <input type="text" name="name" value="{{ project.name|default:'' }}" required class="form-input" placeholder="e.g. Website Redesign Q1">
+        </div>
+
+        <div>
+          <label class="form-label">Description</label>
+          <textarea name="description" rows="3" class="form-input" placeholder="Brief description of the project scope…">{{ project.description|default:'' }}</textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="form-label">Status</label>
+            <select name="status" class="form-input">
+              <option value="active" {% if project.status == 'active' or not project %}selected{% endif %}>Active</option>
+              <option value="on_hold" {% if project.status == 'on_hold' %}selected{% endif %}>On Hold</option>
+              <option value="completed" {% if project.status == 'completed' %}selected{% endif %}>Completed</option>
+              <option value="archived" {% if project.status == 'archived' %}selected{% endif %}>Archived</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Priority</label>
+            <select name="priority" class="form-input">
+              <option value="low" {% if project.priority == 'low' %}selected{% endif %}>Low</option>
+              <option value="medium" {% if project.priority == 'medium' or not project %}selected{% endif %}>Medium</option>
+              <option value="high" {% if project.priority == 'high' %}selected{% endif %}>High</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="form-label">Start Date</label>
+            <input type="date" name="start_date" value="{{ project.start_date|date:'Y-m-d'|default:'' }}" class="form-input">
+          </div>
+          <div>
+            <label class="form-label">Due Date</label>
+            <input type="date" name="due_date" value="{{ project.due_date|date:'Y-m-d'|default:'' }}" class="form-input">
+          </div>
+        </div>
+
+        <!-- Member selection -->
+        <div>
+          <label class="form-label">Team Members</label>
+          <div class="bg-slate-900 border border-slate-700 rounded-xl p-3 max-h-48 overflow-y-auto space-y-2">
+            {% for u in all_users %}
+            <label class="flex items-center gap-3 cursor-pointer hover:bg-slate-800 rounded-lg px-2 py-1.5 transition-colors">
+              <input type="checkbox" name="members" value="{{ u.pk }}"
+                     {% if u.pk in current_member_ids %}checked{% endif %}
+                     class="w-4 h-4 rounded text-indigo-500">
+              <img src="{{ u.profile.get_avatar_url }}" class="w-7 h-7 rounded-full">
+              <span class="text-sm text-slate-200">{{ u.get_full_name|default:u.username }}</span>
+              <span class="text-xs text-slate-500 ml-auto capitalize">{{ u.profile.role }}</span>
+            </label>
+            {% empty %}
+            <p class="text-xs text-slate-500 py-2">No other users available.</p>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="flex gap-3 pt-2">
+          <button type="submit" class="btn btn-primary flex-1 justify-center">{{ action }} Project</button>
+          <a href="{% if project %}{% url 'project_detail' project.pk %}{% else %}{% url 'project_list' %}{% endif %}" class="btn btn-ghost">Cancel</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

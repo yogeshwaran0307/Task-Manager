@@ -1,0 +1,202 @@
+{% extends 'base.html' %}
+{% block title %}Analytics — SmartTask{% endblock %}
+{% block page_title %}Analytics{% endblock %}
+
+{% block content %}
+<!-- Summary row -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+  <div class="card p-4 text-center">
+    <p class="text-2xl font-mono font-bold text-white">{{ tasks_count }}</p>
+    <p class="text-xs text-slate-500 mt-1">Total Tasks</p>
+  </div>
+  <div class="card p-4 text-center">
+    <p class="text-2xl font-mono font-bold text-blue-400" id="in-progress-count">—</p>
+    <p class="text-xs text-slate-500 mt-1">In Progress</p>
+  </div>
+  <div class="card p-4 text-center">
+    <p class="text-2xl font-mono font-bold text-emerald-400" id="completed-count">—</p>
+    <p class="text-xs text-slate-500 mt-1">Completed</p>
+  </div>
+  <div class="card p-4 text-center">
+    <p class="text-2xl font-mono font-bold text-red-400" id="overdue-count">—</p>
+    <p class="text-xs text-slate-500 mt-1">Overdue</p>
+  </div>
+</div>
+
+<!-- Charts -->
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 mb-6">
+  <div class="card p-5">
+    <h3 class="font-bold text-white text-sm mb-4">By Status</h3>
+    <div class="relative h-44"><canvas id="statusChart"></canvas></div>
+  </div>
+  <div class="card p-5">
+    <h3 class="font-bold text-white text-sm mb-4">By Priority</h3>
+    <div class="relative h-44"><canvas id="priorityChart"></canvas></div>
+  </div>
+  <div class="card p-5">
+    <h3 class="font-bold text-white text-sm mb-4">Workload</h3>
+    <div class="relative h-44"><canvas id="workloadChart"></canvas></div>
+  </div>
+  <div class="card p-5">
+    <h3 class="font-bold text-white text-sm mb-4">Projects</h3>
+    <div class="relative h-44"><canvas id="projectsChart"></canvas></div>
+  </div>
+</div>
+
+<!-- Client-side Filtering Table -->
+<div class="card p-5">
+  <div class="flex flex-wrap items-center gap-3 mb-4">
+    <h3 class="font-bold text-white text-sm flex-1">Task List</h3>
+    <input type="text" id="filter-search" placeholder="Search title…" class="form-input w-44 text-sm">
+    <select id="filter-status" class="form-input w-32 text-sm">
+      <option value="">All Status</option>
+      <option value="todo">To Do</option>
+      <option value="in_progress">In Progress</option>
+      <option value="in_review">In Review</option>
+      <option value="completed">Completed</option>
+    </select>
+    <select id="filter-priority" class="form-input w-32 text-sm">
+      <option value="">All Priority</option>
+      <option value="urgent">Urgent</option>
+      <option value="high">High</option>
+      <option value="medium">Medium</option>
+      <option value="low">Low</option>
+    </select>
+    <input type="date" id="filter-date-from" class="form-input w-36 text-sm" title="Due from">
+    <input type="date" id="filter-date-to" class="form-input w-36 text-sm" title="Due to">
+    <button id="clear-filters" class="btn btn-ghost text-xs">Clear</button>
+  </div>
+
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm" id="tasks-table">
+      <thead>
+        <tr class="border-b border-slate-700">
+          <th class="text-left px-3 py-2 text-xs font-semibold text-slate-500 uppercase">Title</th>
+          <th class="text-left px-3 py-2 text-xs font-semibold text-slate-500 uppercase">Project</th>
+          <th class="text-left px-3 py-2 text-xs font-semibold text-slate-500 uppercase">Status</th>
+          <th class="text-left px-3 py-2 text-xs font-semibold text-slate-500 uppercase">Priority</th>
+          <th class="text-left px-3 py-2 text-xs font-semibold text-slate-500 uppercase">Assignees</th>
+          <th class="text-left px-3 py-2 text-xs font-semibold text-slate-500 uppercase">Due Date</th>
+        </tr>
+      </thead>
+      <tbody id="tasks-tbody"></tbody>
+    </table>
+    <p id="no-results" class="text-center py-8 text-slate-500 text-sm hidden">No tasks match your filters.</p>
+  </div>
+  <p class="text-xs text-slate-600 mt-3" id="result-count"></p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const chartData = {{ chart_data|safe }};
+const allTasksData = {{ all_tasks_data|safe }};
+
+// ── Charts ───────────────────────────────────────────────────────────────────
+const doughnutOpts = (labels, data, colors) => ({
+  type: 'doughnut',
+  data: { labels, datasets: [{ data, backgroundColor: colors, borderColor: '#1e293b', borderWidth: 3 }] },
+  options: {
+    responsive: true, maintainAspectRatio: false, cutout: '60%',
+    plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', font: { size: 10 }, padding: 8, boxWidth: 10 } } }
+  }
+});
+
+new Chart(document.getElementById('statusChart'), doughnutOpts(
+  chartData.status.labels, chartData.status.data, chartData.status.colors
+));
+new Chart(document.getElementById('priorityChart'), doughnutOpts(
+  chartData.priority.labels, chartData.priority.data, chartData.priority.colors
+));
+new Chart(document.getElementById('projectsChart'), doughnutOpts(
+  chartData.projects.labels, chartData.projects.data,
+  ['#6366f1','#f59e0b','#22c55e','#475569']
+));
+
+// Workload bar chart
+new Chart(document.getElementById('workloadChart'), {
+  type: 'bar',
+  data: {
+    labels: chartData.workload.labels,
+    datasets: [{ data: chartData.workload.data, backgroundColor: '#6366f1', borderRadius: 6 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: '#1e293b' } },
+      y: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { display: false } }
+    }
+  }
+});
+
+// ── Summary counts ────────────────────────────────────────────────────────────
+const today = new Date().toISOString().split('T')[0];
+document.getElementById('in-progress-count').textContent = allTasksData.filter(t => t.status === 'in_progress').length;
+document.getElementById('completed-count').textContent = allTasksData.filter(t => t.status === 'completed').length;
+document.getElementById('overdue-count').textContent = allTasksData.filter(t => t.due_date && t.due_date < today && t.status !== 'completed').length;
+
+// ── Client-side filter engine ─────────────────────────────────────────────────
+const tbody = document.getElementById('tasks-tbody');
+const noResults = document.getElementById('no-results');
+const resultCount = document.getElementById('result-count');
+
+const statusBadge = { todo:'badge-todo', in_progress:'badge-in_progress', in_review:'badge-in_review', completed:'badge-completed' };
+const priorityBadge = { low:'badge-low', medium:'badge-medium', high:'badge-high', urgent:'badge-urgent' };
+const statusLabel = { todo:'To Do', in_progress:'In Progress', in_review:'In Review', completed:'Completed' };
+
+function renderTable(tasks) {
+  tbody.innerHTML = '';
+  if (tasks.length === 0) {
+    noResults.classList.remove('hidden');
+    resultCount.textContent = '';
+    return;
+  }
+  noResults.classList.add('hidden');
+  resultCount.textContent = `Showing ${tasks.length} of ${allTasksData.length} tasks`;
+  tasks.forEach(t => {
+    const row = document.createElement('tr');
+    row.className = 'border-b border-slate-800 hover:bg-slate-700/20 transition-colors';
+    row.innerHTML = `
+      <td class="px-3 py-2.5 font-medium text-white text-sm">${t.title}</td>
+      <td class="px-3 py-2.5 text-xs text-slate-400">${t.project}</td>
+      <td class="px-3 py-2.5"><span class="badge ${statusBadge[t.status]||''}">${statusLabel[t.status]||t.status}</span></td>
+      <td class="px-3 py-2.5"><span class="badge ${priorityBadge[t.priority]||''}">${t.priority}</span></td>
+      <td class="px-3 py-2.5 text-xs text-slate-400">${t.assignees.join(', ')||'—'}</td>
+      <td class="px-3 py-2.5 text-xs ${t.due_date && t.due_date < today && t.status !== 'completed' ? 'text-red-400' : 'text-slate-400'}">${t.due_date||'—'}</td>
+    `;
+    tbody.appendChild(row);
+  });
+}
+
+function applyFilters() {
+  const search = document.getElementById('filter-search').value.toLowerCase();
+  const status = document.getElementById('filter-status').value;
+  const priority = document.getElementById('filter-priority').value;
+  const dateFrom = document.getElementById('filter-date-from').value;
+  const dateTo = document.getElementById('filter-date-to').value;
+
+  const filtered = allTasksData.filter(t => {
+    if (search && !t.title.toLowerCase().includes(search)) return false;
+    if (status && t.status !== status) return false;
+    if (priority && t.priority !== priority) return false;
+    if (dateFrom && t.due_date && t.due_date < dateFrom) return false;
+    if (dateTo && t.due_date && t.due_date > dateTo) return false;
+    return true;
+  });
+  renderTable(filtered);
+}
+
+['filter-search','filter-status','filter-priority','filter-date-from','filter-date-to'].forEach(id => {
+  document.getElementById(id).addEventListener('input', applyFilters);
+});
+document.getElementById('clear-filters').addEventListener('click', () => {
+  ['filter-search','filter-status','filter-priority','filter-date-from','filter-date-to'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  applyFilters();
+});
+
+renderTable(allTasksData);
+</script>
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% load custom_tags %}
+{% block title %}Messages — SmartTask{% endblock %}
+{% block page_title %}Messages{% endblock %}
+
+{% block header_actions %}
+<a href="{% url 'create_channel' %}" class="btn btn-secondary text-xs">+ New Channel</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+
+  <!-- Direct Messages -->
+  <div class="card p-5">
+    <h3 class="font-bold text-white mb-4 text-sm">Direct Messages</h3>
+    {% if partners %}
+    <div class="space-y-2">
+      {% for partner in partners %}
+      <a href="{% url 'conversation' partner.pk %}" class="flex items-center gap-3 hover:bg-slate-700/50 rounded-xl p-3 transition-colors">
+        <div class="relative">
+          <img src="{{ partner.profile.get_avatar_url }}" class="w-10 h-10 rounded-full">
+          {% if unread_counts|get_item:partner.pk > 0 %}
+          <span class="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full text-xs text-white flex items-center justify-center font-bold">{{ unread_counts|get_item:partner.pk }}</span>
+          {% endif %}
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-semibold text-white">{{ partner.get_full_name|default:partner.username }}</p>
+          <p class="text-xs text-slate-500 capitalize">{{ partner.profile.role }}</p>
+        </div>
+        <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-slate-500 text-sm text-center py-6">No conversations yet.</p>
+    {% endif %}
+    <div class="mt-4 pt-4 border-t border-slate-700">
+      <p class="text-xs text-slate-500 mb-2">Start a conversation:</p>
+      <select id="new-dm-user" class="form-input text-sm w-full mb-2">
+        <option value="">Select a user…</option>
+        {% for u in all_users %}
+        <option value="{{ u.pk }}">{{ u.get_full_name|default:u.username }}</option>
+        {% endfor %}
+      </select>
+      <button onclick="startDM()" class="btn btn-secondary text-xs w-full">Open Chat</button>
+    </div>
+  </div>
+
+  <!-- Team Channels -->
+  <div class="card p-5 md:col-span-1 lg:col-span-2">
+    <h3 class="font-bold text-white mb-4 text-sm">Team Channels</h3>
+    {% if channels %}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      {% for channel in channels %}
+      <a href="{% url 'channel' channel.pk %}" class="flex items-center gap-3 bg-slate-900 hover:bg-slate-700/50 rounded-xl p-4 transition-colors border border-slate-800 hover:border-indigo-500">
+        <div class="w-10 h-10 bg-indigo-500/20 rounded-xl flex items-center justify-center text-indigo-400 font-mono text-sm font-bold">#</div>
+        <div>
+          <p class="font-semibold text-white text-sm"># {{ channel.name }}</p>
+          {% if channel.description %}<p class="text-xs text-slate-500 mt-0.5">{{ channel.description|truncatechars:40 }}</p>{% endif %}
+          <p class="text-xs text-slate-600 mt-0.5">{{ channel.members.count }} members</p>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-10">
+      <p class="text-slate-400 text-sm mb-4">No channels yet. Create one to collaborate with your team.</p>
+      <a href="{% url 'create_channel' %}" class="btn btn-primary text-sm">Create Channel</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function startDM() {
+  const sel = document.getElementById('new-dm-user');
+  if (sel.value) window.location.href = `/messages/dm/${sel.value}/`;
+}
+// Handle get_item template tag fallback in JS
+{% comment %}unread_counts is a dict, accessed via template tag{% endcomment %}
+</script>
+{% endblock %}

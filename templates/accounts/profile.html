@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block title %}Profile — SmartTask{% endblock %}
+{% block page_title %}My Profile{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto space-y-6">
+
+  <!-- Profile card -->
+  <div class="card p-7">
+    <div class="flex items-start gap-6 mb-6">
+      <img src="{{ profile.get_avatar_url }}" class="w-20 h-20 rounded-2xl object-cover">
+      <div>
+        <h2 class="text-xl font-bold text-white">{{ user.get_full_name|default:user.username }}</h2>
+        <p class="text-slate-400 text-sm">@{{ user.username }}</p>
+        <span class="badge badge-{{ profile.role }} mt-2 inline-block capitalize">{{ profile.role }}</span>
+      </div>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="space-y-5">
+      {% csrf_token %}
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="form-label">First Name</label>
+          <input type="text" name="first_name" value="{{ user.first_name }}" class="form-input">
+        </div>
+        <div>
+          <label class="form-label">Last Name</label>
+          <input type="text" name="last_name" value="{{ user.last_name }}" class="form-input">
+        </div>
+      </div>
+      <div>
+        <label class="form-label">Email</label>
+        <input type="email" name="email" value="{{ user.email }}" class="form-input">
+      </div>
+      <div>
+        <label class="form-label">Department</label>
+        <input type="text" name="department" value="{{ profile.department }}" class="form-input" placeholder="e.g. Engineering">
+      </div>
+      <div>
+        <label class="form-label">Phone</label>
+        <input type="text" name="phone" value="{{ profile.phone }}" class="form-input" placeholder="+1 555 000 0000">
+      </div>
+      <div>
+        <label class="form-label">Bio</label>
+        <textarea name="bio" rows="3" class="form-input" placeholder="A short bio…">{{ profile.bio }}</textarea>
+      </div>
+      <div>
+        <label class="form-label">Avatar</label>
+        <input type="file" name="avatar" accept="image/*" class="form-input py-2">
+      </div>
+      <button type="submit" class="btn btn-primary">Save Changes</button>
+    </form>
+  </div>
+
+  <!-- Recent activity -->
+  <div class="card p-5">
+    <h3 class="font-bold text-white mb-4 text-sm">Recent Activity</h3>
+    {% if recent_activity %}
+    <div class="space-y-3">
+      {% for log in recent_activity %}
+      <div class="flex items-start gap-3 text-sm">
+        <span class="badge
+          {% if log.action == 'create' %}badge-completed
+          {% elif log.action == 'delete' %}badge-high
+          {% elif log.action == 'login' %}badge-in_progress
+          {% else %}badge-todo{% endif %} flex-shrink-0 mt-0.5">
+          {{ log.get_action_display }}
+        </span>
+        <div class="flex-1">
+          <p class="text-slate-300 text-xs">{{ log.description }}</p>
+          <p class="text-slate-600 text-xs mt-0.5">{{ log.timestamp|timesince }} ago</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-slate-500 text-sm text-center py-4">No activity yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

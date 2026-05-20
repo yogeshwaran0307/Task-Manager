@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}Create User — SmartTask{% endblock %}
+{% block page_title %}Create User{% endblock %}
+
+{% block content %}
+<div class="max-w-lg mx-auto">
+  <div class="card p-7">
+    <h2 class="font-bold text-white text-lg mb-6">Create New User</h2>
+    <form method="post" class="space-y-5">
+      {% csrf_token %}
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="form-label">First Name</label>
+          <input type="text" name="first_name" class="form-input" placeholder="John">
+        </div>
+        <div>
+          <label class="form-label">Last Name</label>
+          <input type="text" name="last_name" class="form-input" placeholder="Doe">
+        </div>
+      </div>
+      <div>
+        <label class="form-label">Username *</label>
+        <input type="text" name="username" required class="form-input" placeholder="johndoe">
+      </div>
+      <div>
+        <label class="form-label">Email</label>
+        <input type="email" name="email" class="form-input" placeholder="john@example.com">
+      </div>
+      <div>
+        <label class="form-label">Password *</label>
+        <input type="password" name="password" required class="form-input" placeholder="Min. 8 characters">
+      </div>
+      <div>
+        <label class="form-label">Role</label>
+        <select name="role" class="form-input">
+          <option value="employee">Employee</option>
+          <option value="manager">Manager</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+      <div class="flex gap-3">
+        <button type="submit" class="btn btn-primary flex-1 justify-center">Create User</button>
+        <a href="{% url 'user_list' %}" class="btn btn-ghost">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

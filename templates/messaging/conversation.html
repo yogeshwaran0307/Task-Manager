@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% block title %}Chat with {{ other_user.username }} — SmartTask{% endblock %}
+{% block page_title %}💬 {{ other_user.get_full_name|default:other_user.username }}{% endblock %}
+
+{% block header_actions %}
+<a href="{% url 'inbox' %}" class="btn btn-ghost text-xs">← Back</a>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  .message-bubble { max-width: 70%; }
+  .msg-me { align-self: flex-end; }
+  .msg-me .bubble { background: #4f46e5; color: white; border-radius: 16px 16px 4px 16px; }
+  .msg-other .bubble { background: #1e293b; border: 1px solid #334155; border-radius: 16px 16px 16px 4px; }
+  #chat-window { height: calc(100vh - 280px); overflow-y: auto; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+  <div class="card flex flex-col h-full">
+    <!-- Header -->
+    <div class="flex items-center gap-3 p-4 border-b border-slate-700">
+      <img src="{{ other_user.profile.get_avatar_url }}" class="w-10 h-10 rounded-full">
+      <div>
+        <p class="font-bold text-white">{{ other_user.get_full_name|default:other_user.username }}</p>
+        <p class="text-xs text-slate-500 capitalize">{{ other_user.profile.role }}</p>
+      </div>
+    </div>
+
+    <!-- Messages -->
+    <div id="chat-window" class="flex flex-col gap-3 p-4">
+      {% for msg in thread %}
+      <div class="flex gap-2 message-bubble {% if msg.sender == user %}msg-me flex-row-reverse{% else %}msg-other{% endif %}">
+        <img src="{{ msg.sender.profile.get_avatar_url }}" class="w-7 h-7 rounded-full flex-shrink-0 mt-1">
+        <div>
+          <div class="bubble px-4 py-2 text-sm">{{ msg.content|linebreaksbr }}</div>
+          <p class="text-xs text-slate-600 mt-1 {% if msg.sender == user %}text-right{% endif %}">{{ msg.created_at|time:"g:i A" }}</p>
+        </div>
+      </div>
+      {% empty %}
+      <div class="text-center py-10 text-slate-500 text-sm">Start a conversation!</div>
+      {% endfor %}
+    </div>
+
+    <!-- Input -->
+    <div class="p-4 border-t border-slate-700">
+      <form method="post" class="flex gap-3">
+        {% csrf_token %}
+        <input type="text" name="content" class="form-input flex-1 text-sm" placeholder="Type a message…" required autocomplete="off">
+        <button type="submit" class="btn btn-primary px-5">Send</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Scroll to bottom on load
+  const chatWindow = document.getElementById('chat-window');
+  if (chatWindow) chatWindow.scrollTop = chatWindow.scrollHeight;
+</script>
+{% endblock %}

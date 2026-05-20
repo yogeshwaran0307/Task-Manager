@@ -1,0 +1,221 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — SmartTask{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block header_actions %}
+{% if is_manager %}
+<a href="{% url 'project_create' %}" class="btn btn-primary text-xs">
+  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+  New Project
+</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<!-- Stats Grid -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  {% with stat_items=stats %}
+
+  <div class="card p-5">
+    <div class="flex items-start justify-between mb-3">
+      <div class="w-10 h-10 bg-indigo-500/20 rounded-xl flex items-center justify-center">
+        <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+      </div>
+      <span class="text-xs text-slate-500">Total</span>
+    </div>
+    <p class="text-3xl font-bold text-white font-mono">{{ stats.total_projects }}</p>
+    <p class="text-sm text-slate-400 mt-1">Projects</p>
+    <div class="mt-2 text-xs text-emerald-400">{{ stats.active_projects }} active</div>
+  </div>
+
+  <div class="card p-5">
+    <div class="flex items-start justify-between mb-3">
+      <div class="w-10 h-10 bg-blue-500/20 rounded-xl flex items-center justify-center">
+        <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+      </div>
+      <span class="text-xs text-slate-500">Total</span>
+    </div>
+    <p class="text-3xl font-bold text-white font-mono">{{ stats.total_tasks }}</p>
+    <p class="text-sm text-slate-400 mt-1">Tasks</p>
+    <div class="mt-2 text-xs text-blue-400">{{ stats.in_progress_tasks }} in progress</div>
+  </div>
+
+  <div class="card p-5">
+    <div class="flex items-start justify-between mb-3">
+      <div class="w-10 h-10 bg-emerald-500/20 rounded-xl flex items-center justify-center">
+        <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      </div>
+      <span class="text-xs text-slate-500">Done</span>
+    </div>
+    <p class="text-3xl font-bold text-white font-mono">{{ stats.completed_tasks }}</p>
+    <p class="text-sm text-slate-400 mt-1">Completed</p>
+    {% if stats.total_tasks > 0 %}
+    <div class="progress-bar mt-2">
+      <div class="progress-fill" style="width: {% widthratio stats.completed_tasks stats.total_tasks 100 %}%"></div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card p-5">
+    <div class="flex items-start justify-between mb-3">
+      <div class="w-10 h-10 bg-red-500/20 rounded-xl flex items-center justify-center">
+        <svg class="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      </div>
+      <span class="text-xs text-slate-500">Alert</span>
+    </div>
+    <p class="text-3xl font-bold text-white font-mono">{{ stats.overdue_tasks }}</p>
+    <p class="text-sm text-slate-400 mt-1">Overdue</p>
+    {% if stats.overdue_tasks > 0 %}
+    <div class="mt-2 text-xs text-red-400 animate-pulse-soft">Needs attention</div>
+    {% else %}
+    <div class="mt-2 text-xs text-emerald-400">All on track</div>
+    {% endif %}
+  </div>
+  {% endwith %}
+</div>
+
+<!-- Two-column layout -->
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+
+  <!-- Left: Projects + Upcoming Tasks -->
+  <div class="xl:col-span-2 space-y-6">
+
+    <!-- Active Projects -->
+    <div class="card p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-bold text-white">Active Projects</h2>
+        <a href="{% url 'project_list' %}" class="text-xs text-indigo-400 hover:text-indigo-300">View all →</a>
+      </div>
+      {% if projects %}
+      <div class="space-y-3">
+        {% for project in projects %}
+        <a href="{% url 'project_detail' project.pk %}" class="flex items-center gap-4 p-3 rounded-xl hover:bg-slate-700/50 transition-colors group">
+          <div class="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold flex-shrink-0"
+               style="background: linear-gradient(135deg, hsl({{ forloop.counter|add:200 }}deg 70% 30%), hsl({{ forloop.counter|add:220 }}deg 70% 20%));">
+            {{ project.name|first|upper }}
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2 mb-1">
+              <p class="text-sm font-semibold text-white truncate group-hover:text-indigo-300 transition-colors">{{ project.name }}</p>
+              <span class="badge badge-{{ project.status }}">{{ project.get_status_display }}</span>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" style="width: {{ project.progress_percentage }}%"></div>
+            </div>
+          </div>
+          <div class="text-right flex-shrink-0">
+            <p class="text-sm font-bold text-white font-mono">{{ project.progress_percentage }}%</p>
+            <p class="text-xs text-slate-500">{{ project.task_counts.completed }}/{{ project.task_counts.total }}</p>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center py-10">
+        <div class="w-12 h-12 bg-slate-700 rounded-full flex items-center justify-center mx-auto mb-3">
+          <svg class="w-6 h-6 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+        </div>
+        <p class="text-slate-400 text-sm">No projects yet.</p>
+        {% if is_manager %}
+        <a href="{% url 'project_create' %}" class="btn btn-primary mt-3 text-xs">Create your first project</a>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Upcoming Tasks -->
+    {% if upcoming_tasks %}
+    <div class="card p-5">
+      <h2 class="font-bold text-white mb-4">Due This Week</h2>
+      <div class="space-y-2">
+        {% for task in upcoming_tasks %}
+        <a href="{% url 'task_detail' task.pk %}" class="flex items-center gap-3 p-3 rounded-xl hover:bg-slate-700/50 transition-colors">
+          <div class="w-2 h-2 rounded-full flex-shrink-0" style="background: {{ task.get_priority_color }}"></div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm text-white truncate">{{ task.title }}</p>
+            <p class="text-xs text-slate-500">{{ task.project.name }}</p>
+          </div>
+          <div class="text-right flex-shrink-0">
+            <span class="badge badge-{{ task.status }}">{{ task.get_status_display }}</span>
+            <p class="text-xs text-slate-500 mt-1">{{ task.due_date|date:"M j" }}</p>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Right: Charts + Activity -->
+  <div class="space-y-6">
+    <!-- Task Status Chart -->
+    <div class="card p-5">
+      <h2 class="font-bold text-white mb-4">Task Overview</h2>
+      <div class="relative h-48">
+        <canvas id="statusChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Recent Activity -->
+    <div class="card p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-bold text-white">Recent Activity</h2>
+        <a href="{% url 'activity_log' %}" class="text-xs text-indigo-400 hover:text-indigo-300">All →</a>
+      </div>
+      {% if recent_activity %}
+      <div class="space-y-3">
+        {% for log in recent_activity %}
+        <div class="flex items-start gap-3">
+          <div class="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center flex-shrink-0 text-xs font-bold text-slate-300 mt-0.5">
+            {{ log.user.username|first|upper }}
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-xs text-slate-300 leading-relaxed">{{ log.description|truncatechars:60 }}</p>
+            <p class="text-xs text-slate-600 mt-0.5">{{ log.timestamp|timesince }} ago</p>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-slate-500 text-sm text-center py-4">No activity yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const chartData = {{ chart_data|safe }};
+
+// Doughnut chart for task status
+const statusCtx = document.getElementById('statusChart');
+if (statusCtx && chartData.status) {
+  new Chart(statusCtx, {
+    type: 'doughnut',
+    data: {
+      labels: chartData.status.labels,
+      datasets: [{
+        data: chartData.status.data,
+        backgroundColor: ['#475569','#3b82f6','#f59e0b','#22c55e'],
+        borderColor: '#1e293b',
+        borderWidth: 3,
+        hoverOffset: 6,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { color: '#94a3b8', font: { size: 11 }, padding: 12 }
+        }
+      },
+      cutout: '65%',
+    }
+  });
+}
+</script>
+{% endblock %}
